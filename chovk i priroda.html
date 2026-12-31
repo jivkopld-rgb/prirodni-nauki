@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Природни науки тренажор (МОН) — 5–12 клас</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-8 font-sans text-slate-800">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg p-6 md:p-8">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-2">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold text-teal-700">Природни науки тренажор (МОН)</h1>
+                <p class="text-slate-500 mt-1">„Човек и природа“ (5–6. клас) и Биология, Химия и Физика (7–12. клас) с обяснения според възрастта.</p>
+            </div>
+            <button onclick="toggleKeyPanel()" type="button" id="keyBtn"
+                    class="px-3.5 py-2 text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-300 transition">
+                Настройки / Ключ
+            </button>
+        </div>
+
+        <div id="keyPanel" class="hidden mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+            <label class="block text-sm font-semibold text-amber-900 mb-1">Google Gemini API Ключ:</label>
+            <div class="flex gap-2">
+                <input type="password" id="apiKey" placeholder="Поставете ключа си тук"
+                       class="flex-1 p-2 border border-amber-300 rounded-lg text-sm bg-white focus:outline-none focus:border-teal-500">
+                <button onclick="saveKey()" type="button"
+                        class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold rounded-lg transition">
+                    Запази
+                </button>
+            </div>
+            <p id="keyStatus" class="text-xs text-amber-700 mt-1.5">Ключът се пази само във вашия браузър.</p>
+        </div>
+
+        <!-- ЕКРАН 1: НАСТРОЙКИ -->
+        <div id="setupArea">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 mb-6">
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Клас</label>
+                    <select id="gradeSelect" onchange="updateSubjectsAndTopics()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg">
+                        <option value="5">5. клас</option>
+                        <option value="6">6. клас</option>
+                        <option value="7">7. клас</option>
+                        <option value="8">8. клас</option>
+                        <option value="9">9. клас</option>
+                        <option value="10">10. клас</option>
+                        <option value="11">11. клас</option>
+                        <option value="12">12. клас</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Предмет</label>
+                    <select id="subjectSelect" onchange="updateTopics()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Тема / Раздел</label>
+                    <select id="topicSelect" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Трудност</label>
+                    <select id="difficultySelect" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg">
+                        <option value="Базово">Базово ниво</option>
+                        <option value="Средно">Средно ниво</option>
+                        <option value="Високо">Високо ниво</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Въпроси</label>
+                    <select id="countSelect" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg">
+                        <option value="10" selected>10 въпроса</option>
+                        <option value="5">5 въпроса</option>
+                        <option value="8">8 въпроса</option>
+                        <option value="15">15 въпроса</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Време</label>
+                    <select id="timerSelect" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg">
+                        <option value="20" selected>20 мин</option>
+                        <option value="15">15 мин</option>
+                        <option value="30">30 мин</option>
+                        <option value="45">45 мин</option>
+                        <option value="0">Без таймер</option>
+                    </select>
+                </div>
+            </div>
+
+            <button onclick="startTest()" id="startBtn" type="button"
+                    class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-6 rounded-xl transition">
+                Генерирай тест
+            </button>
+        </div>
+
+        <!-- ЗАРЕЖДАНЕ -->
+        <div id="loading" class="hidden text-center py-10 text-teal-700 font-medium">
+            Генериране на теста и обясненията според възрастта... Това може да отнеме 10–30 секунди.
+        </div>
+
+        <!-- ЕКРАН 2: РЕШАВАНЕ БЕЗ ВРЪЩАНЕ НАЗАД -->
+        <div id="quizArea" class="hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm mb-2">
+                <div class="flex items-center gap-2">
+                    <span id="progressText" class="font-semibold text-teal-700">Въпрос 1 от 10</span>
+                    <span id="questionSubjectTag" class="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-900 text-xs font-semibold"></span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="timerDisplay" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-bold tabular-nums">
+                        20:00
+                    </span>
+                    <span class="text-rose-600 font-medium">Без връщане назад</span>
+                </div>
+            </div>
+            <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden mb-6">
+                <div id="progressBar" class="bg-teal-600 h-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="bg-teal-50 p-5 rounded-xl border border-teal-100 mb-5">
+                <div id="questionText" class="text-lg leading-relaxed whitespace-pre-line"></div>
+            </div>
+
+            <div id="optionsList" class="space-y-3 mb-6"></div>
+
+            <button onclick="nextQuestion()" id="nextBtn" type="button" disabled
+                    class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-3 px-6 rounded-xl transition">
+                Следващ въпрос
+            </button>
+        </div>
+
+        <!-- ЕКРАН 3: РЕЗУЛТАТ, ОЦЕНКА ПО МОН И АНАЛИЗ НА ГРЕШКИ -->
+        <div id="resultArea" class="hidden">
+            <div class="bg-slate-900 text-white rounded-2xl p-6 mb-6 text-center">
+                <div class="text-sm uppercase tracking-wider text-slate-300 mb-1">Краен резултат</div>
+                <div id="scoreSummary" class="text-2xl font-bold mb-2">0 / 10 верни</div>
+                <div id="gradeBadge" class="inline-block bg-teal-600 text-white text-xl font-extrabold px-5 py-2 rounded-xl mb-2">
+                    Оценка: 2.00 (Слаб)
+                </div>
+                <div id="timeTakenText" class="text-sm text-slate-300"></div>
+            </div>
+
+            <div id="mistakeSummaryBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-5 mb-6">
+                <h2 class="text-base font-bold text-amber-900 mb-1">Обобщение за най-честите грешки:</h2>
+                <p id="mistakeSummaryText" class="text-sm text-amber-950 leading-relaxed"></p>
+            </div>
+
+            <h2 class="text-xl font-bold text-slate-800 mb-4">Обяснения на грешките и верни отговори</h2>
+            <div id="reviewList" class="space-y-4 mb-6"></div>
+
+            <button onclick="resetToSetup()" type="button"
+                    class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-6 rounded-xl transition">
+                Нов тест
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const MODEL_NAME = "gemini-3-flash-preview";
+
+        const curriculum = {
+            "5": {
+                "Човек и природа": [
+                    "Тяло и вещество. Свойства на веществата",
+                    "Смеси и разделяне на смеси",
+                    "Движение и сили. Налягане",
+                    "Организми и среда на живот",
+                    "Земята в Космоса и релеф"
+                ]
+            },
+            "6": {
+                "Човек и природа": [
+                    "Строеж на веществата и химични промени",
+                    "Светлина, звук и топлинни явления",
+                    "Многообразие на организмите и екосистеми",
+                    "Човешкото тяло — системи и здраве",
+                    "Слънчева система и ориентиране"
+                ]
+            },
+            "7": {
+                "Биология и здравно образование": ["Клетка и тъкани", "Сетивни системи и нервна система", "Опорно-двигателна и кръвоносна система"],
+                "Химия и опазване на околната среда": ["Химични елементи и съединения", "Оксиди, киселини, основи и соли", "Химични реакции"],
+                "Физика и астрономия": ["Механично движение и сили", "Работа, мощност и енергия", "Топлинни явления"]
+            },
+            "8": {
+                "Биология и здравно образование": ["Храносмилателна и дихателна система", "Отделителна и полова система", "Имунитет и здраве"],
+                "Химия и опазване на околната среда": ["Строеж на атома и периодична система", "Химична връзка", "Вода и разтвори"],
+                "Физика и астрономия": ["Електричен ток и вериги", "Магнитно поле", "Светлина и оптика"]
+            },
+            "9": {
+                "Биология и здравно образование": ["Обмяна на веществата", "Размножаване и развитие", "Еволюция и екология"],
+                "Химия и опазване на околната среда": ["Неметали и техните съединения", "Метали и техните съединения", "Опазване на околната среда"],
+                "Физика и астрономия": ["Кинематика и динамика", "Закони за запазване", "Трептения и вълни"]
+            },
+            "10": {
+                "Биология и здравно образование": ["Генетика и наследственост", "Биотехнологии", "Биоразнообразие"],
+                "Химия и опазване на околната среда": ["Органична химия — въведение", "Въглеводороди", "Кислородсъдържащи съединения"],
+                "Физика и астрономия": ["Молекулна физика и термодинамика", "Електростатика и електродинамика", "Астрономия и звезди"]
+            },
+            "11": {
+                "Биология и здравно образование": ["Клетъчна биология", "Физиология на растенията и животните", "Здраве и профилактика"],
+                "Химия и опазване на околната среда": ["Строеж и свойства на органичните вещества", "Кинетика и равновесие", "Химия в бита и промишлеността"],
+                "Физика и астрономия": ["Електромагнетизъм", "Оптика и квантова физика", "Атомен ядър"]
+            },
+            "12": {
+                "Биология и здравно образование": ["Екология и биосфера", "Еволюционни теории", "Обобщение за ДЗИ"],
+                "Химия и опазване на околната среда": ["Обобщение на органична и неорганична химия", "Анализ и задачи за ДЗИ"],
+                "Физика и астрономия": ["Обобщение на механика и електродинамика", "Квантова физика и астрономия за ДЗИ"]
+            }
+        };
+
+        let questions = [];
+        let currentIndex = 0;
+        let userAnswers = [];
+        let selectedOption = null;
+
+        let timerInterval = null;
+        let totalSeconds = 0;
+        let remainingSeconds = 0;
+        let testSubmitted = false;
+
+        window.onload = () => {
+            const savedKey = localStorage.getItem('gemini_science_key') || localStorage.getItem('gemini_math_key');
+            if (savedKey) {
+                document.getElementById('apiKey').value = savedKey;
+                document.getElementById('keyStatus').innerText = "Ключът е запазен в този браузър.";
+            } else {
+                document.getElementById('keyPanel').classList.remove('hidden');
+            }
+            updateSubjectsAndTopics();
+        };
+
+        function toggleKeyPanel() {
+            document.getElementById('keyPanel').classList.toggle('hidden');
+        }
+
+        function saveKey() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            if (!apiKey) {
+                alert("Моля, поставете ключа си.");
+                return;
+            }
+            localStorage.setItem('gemini_science_key', apiKey);
+            document.getElementById('keyStatus').innerText = "Ключът е запазен в този браузър.";
+            document.getElementById('keyPanel').classList.add('hidden');
+        }
+
+        function updateSubjectsAndTopics() {
+            const grade = document.getElementById('gradeSelect').value;
+            const subjectSelect = document.getElementById('subjectSelect');
+            const subjects = Object.keys(curriculum[grade] || {});
+            subjectSelect.innerHTML = "";
+
+            subjects.forEach(subj => {
+                const opt = document.createElement("option");
+                opt.value = subj;
+                opt.text = subj;
+                subjectSelect.appendChild(opt);
+            });
+
+            if (subjects.length > 1) {
+                const mixed = document.createElement("option");
+                mixed.value = "Смесено";
+                mixed.text = "Смесено (всички природни науки)";
+                subjectSelect.appendChild(mixed);
+            }
+
+            updateTopics();
+        }
+
+        function updateTopics() {
+            const grade = document.getElementById('gradeSelect').value;
+            const subject = document.getElementById('subjectSelect').value;
+            const topicSelect = document.getElementById('topicSelect');
+            topicSelect.innerHTML = "";
+
+            if (subject === "Смесено") {
+                const allOpt = document.createElement("option");
+                allOpt.value = "Обобщение по всички теми за класа";
+                allOpt.text = "Обобщение по всички теми";
+                topicSelect.appendChild(allOpt);
+
+                Object.entries(curriculum[grade] || {}).forEach(([subj, list]) => {
+                    list.forEach(topic => {
+                        const opt = document.createElement("option");
+                        opt.value = `${subj}: ${topic}`;
+                        opt.text = `${subj} — ${topic}`;
+                        topicSelect.appendChild(opt);
+                    });
+                });
+            } else {
+                (curriculum[grade]?.[subject] || []).forEach(topic => {
+                    const opt = document.createElement("option");
+                    opt.value = topic;
+                    opt.text = topic;
+                    topicSelect.appendChild(opt);
+                });
+            }
+        }
+
+        function getAgeToneInstruction(gradeNum) {
+            if (gradeNum <= 6) {
+                return "Език за дете на 11–12 години: много ясен, дружелюбен и прост, с кратки сравнения от ежедневието (без сложен жаргон и без подигравателен тон).";
+            }
+            if (gradeNum <= 9) {
+                return "Език за ученик на 13–15 години: ясен и достъпен, с кратко обяснение на ключовите термини и връзката причина-следствие.";
+            }
+            return "Език за гимназист на 16–18 години: стегнат, точен и научен, с ясна проверка на логиката и формулите/единиците.";
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function startTimer(minutes) {
+            clearInterval(timerInterval);
+            const display = document.getElementById('timerDisplay');
+            if (!minutes || minutes <= 0) {
+                totalSeconds = 0;
+                remainingSeconds = 0;
+                display.innerText = "Без лимит";
+                display.className = "px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold";
+                return;
+            }
+
+            totalSeconds = minutes * 60;
+            remainingSeconds = totalSeconds;
+            display.innerText = formatTime(remainingSeconds);
+            display.className = "px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-bold tabular-nums";
+
+            timerInterval = setInterval(() => {
+                remainingSeconds--;
+                if (remainingSeconds <= 60) {
+                    display.className = "px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-bold tabular-nums animate-pulse";
+                }
+                if (remainingSeconds <= 0) {
+                    remainingSeconds = 0;
+                    display.innerText = "00:00";
+                    clearInterval(timerInterval);
+                    autoSubmitOnTimeout();
+                } else {
+                    display.innerText = formatTime(remainingSeconds);
+                }
+            }, 1000);
+        }
+
+        function autoSubmitOnTimeout() {
+            if (testSubmitted) return;
+            if (userAnswers.length === currentIndex) {
+                userAnswers.push(selectedOption || null);
+            }
+            while (userAnswers.length < questions.length) {
+                userAnswers.push(null);
+            }
+            alert("Времето изтече! Тестът се предава автоматично.");
+            showResults(true);
+        }
+
+        async function startTest() {
+            const apiKey = document.getElementById('apiKey').value.trim() || localStorage.getItem('gemini_science_key') || localStorage.getItem('gemini_math_key') || "";
+            if (!apiKey) {
+                document.getElementById('keyPanel').classList.remove('hidden');
+                alert("Моля, въведете ключа си в панела Настройки / Ключ.");
+                return;
+            }
+            localStorage.setItem('gemini_science_key', apiKey);
+
+            const grade = document.getElementById('gradeSelect').value;
+            const gradeNum = parseInt(grade, 10);
+            const subject = document.getElementById('subjectSelect').value;
+            const topic = document.getElementById('topicSelect').value;
+            const difficulty = document.getElementById('difficultySelect').value;
+            const count = parseInt(document.getElementById('countSelect').value, 10);
+            const timerMinutes = parseInt(document.getElementById('timerSelect').value, 10);
+
+            document.getElementById('setupArea').classList.add('hidden');
+            document.getElementById('resultArea').classList.add('hidden');
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('keyBtn').classList.add('hidden');
+            document.getElementById('keyPanel').classList.add('hidden');
+
+            const toneRule = getAgeToneInstruction(gradeNum);
+            const subjectRule = subject === "Смесено"
+                ? `Редувай въпроси от Биология, Химия и Физика за ${grade}. клас (тема/фокус: "${topic}").`
+                : `Всички въпроси трябва да са по предмета "${subject}", тема "${topic}".`;
+
+            const prompt = `Състави тест от точно ${count} въпроса за ${grade}. клас в България, трудност: ${difficulty}.
+${subjectRule}
+Всеки въпрос трябва да има 4 варианта ("А", "Б", "В", "Г") и само един верен отговор.
+${toneRule}
+За всеки въпрос попълни "subject", "solution" (кратко и ясно обяснение на верния отговор) и "mistakeTips" (за всеки вариант обясни защо е верен или какво объркване води до него).
+Върни само валиден JSON във формата:
+{
+  "overallMistakeSummary": "Кратък съвет на възрастово подходящ език за най-честите капани в теста",
+  "questions": [
+    {
+      "subject": "Име на предмета",
+      "problem": "Текст на въпроса",
+      "options": { "А": "...", "Б": "...", "В": "...", "Г": "..." },
+      "correct": "А",
+      "solution": "Кратко и ясно обяснение",
+      "mistakeTips": {
+        "А": "...",
+        "Б": "...",
+        "В": "...",
+        "Г": "..."
+      }
+    }
+  ]
+}`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                });
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                const parsed = JSON.parse(rawText);
+
+                if (!Array.isArray(parsed.questions) || parsed.questions.length === 0) {
+                    throw new Error("Моделът не върна списък с въпроси.");
+                }
+
+                questions = parsed.questions.slice(0, count);
+                window.__overallMistakeSummary = parsed.overallMistakeSummary || "";
+                currentIndex = 0;
+                userAnswers = [];
+                testSubmitted = false;
+
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('quizArea').classList.remove('hidden');
+                startTimer(timerMinutes);
+                renderQuestion();
+            } catch (err) {
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('setupArea').classList.remove('hidden');
+                document.getElementById('keyBtn').classList.remove('hidden');
+                alert("Грешка при генериране на теста: " + err.message);
+            }
+        }
+
+        async function renderQuestion() {
+            const q = questions[currentIndex];
+            selectedOption = null;
+
+            document.getElementById('progressText').innerText = `Въпрос ${currentIndex + 1} от ${questions.length}`;
+            document.getElementById('questionSubjectTag').innerText = q.subject || "Природни науки";
+            document.getElementById('progressBar').style.width = `${(currentIndex / questions.length) * 100}%`;
+
+            document.getElementById('questionText').textContent = q.problem;
+
+            const list = document.getElementById('optionsList');
+            list.innerHTML = "";
+
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.disabled = true;
+            nextBtn.innerText = currentIndex === questions.length - 1 ? "Предай теста и виж обясненията" : "Следващ въпрос";
+
+            ["А", "Б", "В", "Г"].forEach(letter => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "w-full text-left p-4 rounded-xl border border-slate-300 bg-white hover:bg-teal-50 transition flex items-start gap-3";
+                btn.innerHTML = `<span class="font-bold text-teal-700">${letter})</span><span class="option-text flex-1"></span>`;
+                btn.querySelector(".option-text").textContent = q.options?.[letter] ?? "";
+                btn.onclick = () => selectOption(letter, btn);
+                list.appendChild(btn);
+            });
+
+            if (window.MathJax && MathJax.typesetPromise) {
+                await MathJax.typesetPromise([document.getElementById('quizArea')]);
+            }
+        }
+
+        function selectOption(letter, clickedBtn) {
+            selectedOption = letter;
+            const buttons = document.querySelectorAll('#optionsList button');
+            buttons.forEach(b => {
+                b.className = "w-full text-left p-4 rounded-xl border border-slate-300 bg-white hover:bg-teal-50 transition flex items-start gap-3";
+            });
+            clickedBtn.className = "w-full text-left p-4 rounded-xl border-2 border-teal-600 bg-teal-50 transition flex items-start gap-3";
+            document.getElementById('nextBtn').disabled = false;
+        }
+
+        function nextQuestion() {
+            if (!selectedOption) return;
+            userAnswers.push(selectedOption);
+
+            if (currentIndex < questions.length - 1) {
+                currentIndex++;
+                renderQuestion();
+            } else {
+                showResults(false);
+            }
+        }
+
+        function calculateMonGrade(percent) {
+            if (percent < 50) return { value: 2.00, label: "Слаб" };
+            const raw = 3 + ((percent - 50) / 50) * 3;
+            const rounded = Math.min(6, Math.max(3, Math.round(raw * 100) / 100));
+            let label = "Среден";
+            if (rounded >= 5.5) label = "Отличен";
+            else if (rounded >= 4.5) label = "Много добър";
+            else if (rounded >= 3.5) label = "Добър";
+            return { value: rounded, label };
+        }
+
+        async function showResults(timedOut) {
+            testSubmitted = true;
+            clearInterval(timerInterval);
+
+            document.getElementById('quizArea').classList.add('hidden');
+            document.getElementById('resultArea').classList.remove('hidden');
+            document.getElementById('keyBtn').classList.remove('hidden');
+
+            let correctCount = 0;
+            const reviewList = document.getElementById('reviewList');
+            reviewList.innerHTML = "";
+
+            questions.forEach((q, idx) => {
+                const chosen = userAnswers[idx] || null;
+                const isCorrect = chosen === q.correct;
+                if (isCorrect) correctCount++;
+
+                const card = document.createElement("div");
+                card.className = `p-5 rounded-xl border ${isCorrect ? "bg-emerald-50 border-emerald-200" : "bg-rose-50 border-rose-200"}`;
+
+                const header = document.createElement("div");
+                header.className = "font-bold mb-2 " + (isCorrect ? "text-emerald-800" : "text-rose-800");
+                const subjLabel = q.subject ? `[${q.subject}] ` : "";
+                header.textContent = `${subjLabel}Въпрос ${idx + 1}: ${isCorrect ? "Верен" : "Грешен"} (Ваш отговор: ${chosen || "Без отговор"}, Верен: ${q.correct})`;
+
+                const prob = document.createElement("div");
+                prob.className = "mb-3 whitespace-pre-line text-slate-800";
+                prob.textContent = q.problem;
+
+                card.appendChild(header);
+                card.appendChild(prob);
+
+                if (!isCorrect) {
+                    const diagnosis = document.createElement("div");
+                    diagnosis.className = "bg-rose-100/80 border border-rose-300 rounded-lg p-3.5 mb-3 text-sm text-rose-950";
+                    const tip =
+                        (chosen && q.mistakeTips && q.mistakeTips[chosen]) ||
+                        "Този отговор не съвпада с фактите от урока. Сравни условието с обяснението по-долу.";
+                    diagnosis.innerHTML = `<span class="font-bold block mb-1">Защо избраният отговор (${chosen || "няма"}) не е точен:</span>`;
+                    const tipSpan = document.createElement("span");
+                    tipSpan.textContent = tip;
+                    diagnosis.appendChild(tipSpan);
+                    card.appendChild(diagnosis);
+                }
+
+                const sol = document.createElement("div");
+                sol.className = "bg-white/95 p-3.5 rounded-lg border border-slate-200 text-sm whitespace-pre-line text-slate-700";
+                sol.innerHTML = `<span class="font-semibold text-teal-700 block mb-1">Обяснение:</span>`;
+                const solBody = document.createElement("span");
+                solBody.textContent = q.solution;
+                sol.appendChild(solBody);
+                card.appendChild(sol);
+
+                reviewList.appendChild(card);
+            });
+
+            const percent = (correctCount / questions.length) * 100;
+            const grade = calculateMonGrade(percent);
+
+            document.getElementById('scoreSummary').innerText = `${correctCount} / ${questions.length} верни (${percent.toFixed(1)}%)`;
+            document.getElementById('gradeBadge').innerText = `Оценка: ${grade.value.toFixed(2)} (${grade.label})`;
+
+            if (totalSeconds > 0) {
+                const elapsed = Math.max(0, totalSeconds - remainingSeconds);
+                document.getElementById('timeTakenText').innerText = timedOut
+                    ? `Времето изтече (${formatTime(totalSeconds)}).`
+                    : `Използвано време: ${formatTime(elapsed)} от ${formatTime(totalSeconds)}.`;
+            } else {
+                document.getElementById('timeTakenText').innerText = "Режим без ограничение във времето.";
+            }
+
+            const summaryBox = document.getElementById('mistakeSummaryBox');
+            const summaryText = document.getElementById('mistakeSummaryText');
+            if (correctCount < questions.length && window.__overallMistakeSummary) {
+                summaryText.textContent = window.__overallMistakeSummary;
+                summaryBox.classList.remove('hidden');
+            } else {
+                summaryBox.classList.add('hidden');
+            }
+
+            if (window.MathJax && MathJax.typesetPromise) {
+                await MathJax.typesetPromise([reviewList, summaryBox]);
+            }
+        }
+
+        function resetToSetup() {
+            clearInterval(timerInterval);
+            document.getElementById('resultArea').classList.add('hidden');
+            document.getElementById('setupArea').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
